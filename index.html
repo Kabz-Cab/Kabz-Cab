@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kabz Cab v4 - Professional Booking System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: white;
+}
+
+header {
+    text-align: center;
+    padding: 20px;
+    background: linear-gradient(90deg, #0ea5e9, #22c55e);
+}
+
+header img {
+    width: 120px;
+    margin-bottom: 10px;
+}
+
+.badge {
+    background: rgba(0,0,0,0.3);
+    padding: 8px;
+    border-radius: 10px;
+    display: inline-block;
+    margin-top: 5px;
+    font-size: 13px;
+}
+
+.container {
+    max-width: 650px;
+    margin: auto;
+    padding: 15px;
+}
+
+.card {
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 12px;
+    margin-top: 15px;
+}
+
+.service-card {
+    background: #0f172a;
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    border: 1px solid #1e293b;
+}
+
+input, select {
+    width: 100%;
+    padding: 14px;
+    margin-top: 10px;
+    border-radius: 10px;
+    border: none;
+    font-size: 14px;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+.primary { background: #22c55e; color: white; }
+.secondary { background: #0ea5e9; color: white; }
+
+.result {
+    margin-top: 15px;
+    font-size: 16px;
+    color: #22c55e;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <img src="logo.png" alt="Kabz Cab Logo">
+    <h1>🚖 Kabz Cab</h1>
+    <div class="badge">🟢 Available 24/7 in Johannesburg</div>
+</header>
+
+<div class="container">
+
+<!-- SERVICE INFO -->
+<div class="card">
+    <div class="service-card">🚖 Cab Service — Fast rides anywhere</div>
+    <div class="service-card">📦 Parcel Delivery — Safe transport</div>
+    <div class="service-card">🧾 Errand Service — We do it for you</div>
+</div>
+
+<!-- BOOKING FORM -->
+<div class="card">
+
+    <label>Pickup Location</label>
+    <input id="pickup" placeholder="Enter pickup address">
+
+    <label>Drop-off Location</label>
+    <input id="dropoff" placeholder="Enter destination">
+
+    <label>Service Type</label>
+    <select id="service">
+        <option value="8">Cab Service</option>
+        <option value="6">Parcel Delivery</option>
+        <option value="7">Errand Run</option>
+    </select>
+
+    <label>Payment Method</label>
+    <select id="payment">
+        <option value="cash">Cash on Trip</option>
+        <option value="eft">EFT (Bank Transfer)</option>
+        <option value="whatsapp">Confirm on WhatsApp</option>
+    </select>
+
+    <button class="secondary" onclick="calculate()">Get Quote</button>
+
+    <div class="result" id="result">Enter details to get quote</div>
+
+    <button class="primary" onclick="book()">Book on WhatsApp</button>
+
+</div>
+
+</div>
+
+<script>
+
+let lastQuote = "";
+
+// ---------------- PRICING ----------------
+function price(km, service) {
+
+    let base = 25;
+    let rates = { "8": 8, "6": 6, "7": 7 };
+    let minFare = 35;
+    let waiting = 5;
+
+    let total = base + (km * rates[service]) + waiting;
+
+    return Math.max(total, minFare);
+}
+
+// ---------------- REAL DISTANCE (Haversine) ----------------
+function distance(lat1, lon1, lat2, lon2) {
+
+    const R = 6371;
+
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+
+    const a =
+        Math.sin(dLat/2) * Math.sin(dLat/2) +
+        Math.cos(lat1*Math.PI/180) *
+        Math.cos(lat2*Math.PI/180) *
+        Math.sin(dLon/2) * Math.sin(dLon/2);
+
+    return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+}
+
+// ---------------- GET COORDS ----------------
+async function getCoords(address) {
+
+    let url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address)}`;
+
+    let res = await fetch(url);
+    let data = await res.json();
+
+    if (!data || data.length === 0) return null;
+
+    return {
+        lat: parseFloat(data[0].lat),
+        lon: parseFloat(data[0].lon)
+    };
+}
+
+// ---------------- CALCULATE QUOTE ----------------
+async function calculate() {
+
+    let pickup = document.getElementById("pickup").value;
+    let dropoff = document.getElementById("dropoff").value;
+
+    if (!pickup || !dropoff) {
+        alert("Please enter both pickup and drop-off locations");
+        return;
+    }
+
+    document.getElementById("result").innerHTML = "Calculating...";
+
+    let service = document.getElementById("service").value;
+
+    let a = await getCoords(pickup);
+    let b = await getCoords(dropoff);
+
+    if (!a || !b) {
+        alert("Could not find one of the locations. Try more detail.");
+        return;
+    }
+
+    let km = distance(a.lat, a.lon, b.lat, b.lon);
+    let total = price(km, service);
+
+    document.getElementById("result").innerHTML =
+        `Distance: ${km.toFixed(2)} km <br><b>Estimated: R${total.toFixed(2)}</b>`;
+
+    let payment = document.getElementById("payment").value;
+
+    lastQuote =
+`🚖 Kabz Cab Booking
+Pickup: ${pickup}
+Drop-off: ${dropoff}
+Distance: ${km.toFixed(2)} km
+Price: R${total.toFixed(2)}
+Payment: ${payment}`;
+}
+
+// ---------------- WHATSAPP BOOKING ----------------
+function book() {
+
+    if (!lastQuote) {
+        alert("Please get a quote first");
+        return;
+    }
+
+    let phone = "27614458352";
+
+    let url = "https://wa.me/" + phone + "?text=" + encodeURIComponent(lastQuote);
+
+    window.open(url, "_blank");
+}
+
+</script>
+
+</body>
+</html>
